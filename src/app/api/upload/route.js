@@ -2,8 +2,14 @@ import { NextResponse } from "next/server";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import crypto from "crypto";
 
+// Works from any host (Hostinger, VPS, etc.). AWS_S3_API_ENDPOINT is optional and only
+// needed for an S3-compatible provider other than AWS (e.g. Cloudflare R2, Wasabi).
 const s3Client = new S3Client({
   region: process.env.AWS_S3_REGION,
+  ...(process.env.AWS_S3_API_ENDPOINT && {
+    endpoint: process.env.AWS_S3_API_ENDPOINT,
+    forcePathStyle: process.env.AWS_S3_FORCE_PATH_STYLE === "true",
+  }),
   credentials: {
     accessKeyId: process.env.AWS_S3_ACCESS_KEY_ID,
     secretAccessKey: process.env.AWS_S3_SECRET_ACCESS_KEY,
@@ -12,6 +18,11 @@ const s3Client = new S3Client({
 
 export async function POST(req) {
   try {
+    if (!process.env.AWS_STORAGE_BUCKET_NAME || !process.env.AWS_S3_ENDPOINT_URL) {
+      console.error("S3 Upload Error: AWS_STORAGE_BUCKET_NAME / AWS_S3_ENDPOINT_URL env vars are missing");
+      return NextResponse.json({ error: "File storage is not configured on the server" }, { status: 500 });
+    }
+
     const formData = await req.formData();
     const file = formData.get("image") || formData.get("file");
 
